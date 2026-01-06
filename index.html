@@ -10,6 +10,7 @@
         font-family: Consolas, monospace;
         margin: 0;
         padding: 20px;
+        transition: background 1s;
     }
 
     #game {
@@ -19,9 +20,11 @@
         padding: 20px;
         border-radius: 8px;
         border: 2px solid #444;
+        transition: filter 1s ease, transform 1s ease;
     }
 
     h1 { text-align: center; }
+
     button {
         background: #333;
         color: #fff;
@@ -33,9 +36,8 @@
         cursor: pointer;
         font-size: 15px;
     }
-    button:hover {
-        background: #555;
-    }
+
+    button:hover { background: #555; }
 
     #log {
         background: #0f0f0f;
@@ -45,6 +47,7 @@
         padding: 10px;
         font-size: 14px;
         white-space: pre-line;
+        transition: opacity 1s;
     }
 
     .statusBox {
@@ -86,9 +89,22 @@ let player = {
 //         UTILITIES
 // =============================
 
+function rand(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function distortedText(text) {
+    if (player.mental > 40) return text;
+
+    return text
+        .split("")
+        .map(c => (Math.random() < (50 - player.mental) / 100 ? "…" : c))
+        .join("");
+}
+
 function log(text) {
     const logBox = document.getElementById("log");
-    logBox.innerText += text + "\n";
+    logBox.innerText += distortedText(text) + "\n";
     logBox.scrollTop = logBox.scrollHeight;
 }
 
@@ -101,25 +117,41 @@ function updateStatus() {
         Money: $${player.money}<br>
         Project Progress: ${player.progress}%
     `;
+    applyMentalEffects();
 }
 
-function rand(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+function applyMentalEffects() {
+    const game = document.getElementById("game");
+    const blur = Math.max(0, (50 - player.mental) / 8);
+    const gray = Math.max(0.3, player.mental / 100);
+    const drift = player.mental < 30 ? rand(-2, 2) : 0;
+
+    game.style.filter = `
+        blur(${blur}px)
+        grayscale(${1 - gray})
+        contrast(${0.9 + gray / 5})
+    `;
+
+    game.style.transform = `translate(${drift}px, ${drift}px)`;
 }
+
+// =============================
+//         GAME STATE
+// =============================
 
 function checkGameOver() {
     if (player.progress >= 100) {
-        log("\n🎉 YOU FINISHED THE PROJECT! YOU WIN!");
+        log("\n🎉 YOU FINISHED THE PROJECT.");
         disableButtons();
         return true;
     }
     if (player.energy <= 0) {
-        log("\n💀 You passed out from exhaustion. Game Over.");
+        log("\nEverything goes quiet.");
         disableButtons();
         return true;
     }
     if (player.mental <= 0) {
-        log("\n💀 Your thoughts spiral out of control. Game Over.");
+        log("\nYour thoughts dissolve into static.");
         disableButtons();
         return true;
     }
@@ -127,8 +159,7 @@ function checkGameOver() {
 }
 
 function disableButtons() {
-    const btns = document.querySelectorAll("button");
-    btns.forEach(b => b.disabled = true);
+    document.querySelectorAll("button").forEach(b => b.disabled = true);
 }
 
 // =============================
@@ -137,41 +168,34 @@ function disableButtons() {
 
 function drinkCoffee() {
     if (player.coffee <= 0) {
-        log("You're out of coffee!");
+        log("No coffee left.");
         return;
     }
     player.coffee--;
-    const e = rand(10, 20);
-    const m = rand(1, 4);
-    player.energy += e;
-    player.mental += m;
-    if (player.energy > 100) player.energy = 100;
-    if (player.mental > 100) player.mental = 100;
-
-    log(`You drink coffee. +${e} Energy, +${m} Mental.`);
+    player.energy = Math.min(100, player.energy + rand(10, 20));
+    player.mental = Math.min(100, player.mental + rand(1, 4));
+    log("You drink coffee. Reality sharpens briefly.");
     updateStatus();
     checkGameOver();
 }
 
 function codeSession() {
     if (player.energy < 20) {
-        log("You're too exhausted to code.");
+        log("Your hands hover over the keys.");
         return;
     }
 
-    log("You attempt to code...");
-    let focus = rand(1, 100);
-
-    if (focus < player.mental) {
+    log("You try to focus...");
+    if (rand(1, 100) < player.mental) {
         let gain = rand(10, 20);
         player.progress += gain;
         player.energy -= rand(10, 15);
         player.mental -= rand(2, 5);
-        log(`Productive session! +${gain}% progress.`);
+        log(`The code flows. +${gain}% progress.`);
     } else {
-        log("Intrusive thoughts disrupt your focus.");
         player.energy -= rand(5, 12);
-        player.mental -= rand(5, 12);
+        player.mental -= rand(6, 12);
+        log("Your thoughts slip away.");
     }
 
     updateStatus();
@@ -179,70 +203,43 @@ function codeSession() {
 }
 
 function goToStore() {
-    if (player.money < 10) {
-        log("You can't afford coffee.");
-        return;
-    }
-
-    let amt = rand(2, 5);
-    let cost = amt * 10;
-
+    let cost = rand(20, 40);
     if (player.money < cost) {
-        log("You don't have enough money.");
+        log("You stare at the prices too long.");
         return;
     }
-
-    player.coffee += amt;
     player.money -= cost;
-
-    log(`You buy ${amt} cans of coffee for $${cost}.`);
+    player.coffee += rand(2, 4);
+    log("Fluorescent lights hum. You buy coffee.");
     updateStatus();
 }
 
 function rest() {
-    log("You rest, trying to calm your mind...");
-    player.energy += rand(15, 25);
-    player.mental += rand(10, 20);
-
-    if (player.energy > 100) player.energy = 100;
-    if (player.mental > 100) player.mental = 100;
-
+    log("You lie down. Time stretches.");
+    player.energy = Math.min(100, player.energy + rand(15, 25));
+    player.mental = Math.min(100, player.mental + rand(8, 15));
     updateStatus();
     checkGameOver();
 }
 
 function endDay() {
     player.day++;
-    log("\nDay ends...");
+    player.mental -= rand(2, 4); // slow inevitable erosion
 
-    let event = ["shadow", "client", "bill", "nothing"][rand(0, 3)];
-
-    if (event === "shadow") {
-        let loss = rand(3, 8);
-        log(`A shadow flickers at the edge of vision. Mental -${loss}.`);
-        player.mental -= loss;
-    }
-    else if (event === "client") {
-        let stress = rand(5, 10);
-        log(`Client messages: 'Status??' Mental -${stress}.`);
-        player.mental -= stress;
-    }
-    else if (event === "bill") {
-        let cost = rand(10, 30);
-        log(`A surprise bill appears. You pay $${cost}.`);
-        player.money -= cost;
-    }
-    else {
-        log("A quiet day. Nothing strange happens.");
+    log("\nThe day fades.");
+    if (player.mental < 40 && rand(0,1)) {
+        log("Something feels… off.");
     }
 
     updateStatus();
     checkGameOver();
 }
 
-// Start game
+// =============================
+//         START
+// =============================
 updateStatus();
-log("Welcome to Coffee Trail!");
+log("Welcome to Coffee Trail.");
 </script>
 
 </body>
